@@ -1023,5 +1023,35 @@ class T(unittest.TestCase):
                  "--cmd", cmd, "--workers", "2", lease=False)
         self.assertTrue(os.path.exists(nested_out))
 
+    def test_F8_run_prompt_env_override_and_missing_binary(self):
+        art = self.file("p.md", "system prompt\n")
+        cases = self.file("c.jsonl", json.dumps({"id": "c1", "input": "hello"}) + "\n")
+        out = os.path.join(self.d, "env_out.json")
+        env_cmd = sys.executable + ' -c "import sys; print(\'from-env:\' + sys.argv[1])" {input}'
+        env = dict(self.env, EVO_PROMPT_CMD=env_cmd)
+        self.evo("run-prompt", "--artifact", art, "--cases", cases, "--out", out, env=env, lease=False)
+        with open(out) as f:
+            self.assertEqual(json.load(f)["c1"], "from-env:hello")
+        # --cmd takes precedence over EVO_PROMPT_CMD
+        out2 = os.path.join(self.d, "cli_out.json")
+        cli_cmd = sys.executable + ' -c "import sys; print(\'from-cli:\' + sys.argv[1])" {input}'
+        self.evo("run-prompt", "--artifact", art, "--cases", cases, "--out", out2,
+                 "--cmd", cli_cmd, env=env, lease=False)
+        with open(out2) as f:
+            self.assertEqual(json.load(f)["c1"], "from-cli:hello")
+        # Missing binary fails clearly with --cmd and EVO_PROMPT_CMD hints
+        p = self.evo("run-prompt", "--artifact", art, "--cases", cases, "--out", out,
+                     "--cmd", "definitely-not-a-real-binary-xyz {input}", ok=False, lease=False)
+        self.assertIn("--cmd", p.stderr)
+        self.assertIn("EVO_PROMPT_CMD", p.stderr)
+        # Default claude missing on empty PATH also fails clearly
+        empty_path_env = dict(self.env, PATH="")
+        empty_path_env.pop("EVO_PROMPT_CMD", None)
+        p2 = self.evo("run-prompt", "--artifact", art, "--cases", cases, "--out", out,
+                      env=empty_path_env, ok=False, lease=False)
+        self.assertIn("claude", p2.stderr)
+        self.assertIn("--cmd", p2.stderr)
+        self.assertIn("EVO_PROMPT_CMD", p2.stderr)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -24,6 +24,7 @@ and shed genes. The loop runs until gains stop. Then a sealed set confirms the c
 are the orchestrator: you never write a variant, a case or a verdict.
 
 What the user typed after the skill name: `$ARGUMENTS`
+If blank or literal `$ARGUMENTS`, take the target from the user's message.
 
 ## The tool and its walls
 

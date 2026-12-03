@@ -1501,6 +1501,26 @@ PROMPT_CMD = ('claude -p --setting-sources "" --strict-mcp-config --model {model
               '--disable-slash-commands -- {input}')
 NOISE = re.compile(r"^Warning: Code Mode.*$", re.M)
 
+def _resolve_prompt_cmd(cmd_arg):
+    """Resolve the run-prompt command template (--cmd > EVO_PROMPT_CMD > PROMPT_CMD)
+    and verify its executable is on PATH."""
+    cmd_t = cmd_arg or os.environ.get("EVO_PROMPT_CMD") or PROMPT_CMD
+    try:
+        tokens = shlex.split(cmd_t)
+    except ValueError:
+        tokens = cmd_t.split()
+    binary = None
+    for tok in tokens:
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
+            continue
+        binary = tok
+        break
+    if not binary:
+        die("empty prompt command; pass --cmd or set EVO_PROMPT_CMD")
+    if shutil.which(binary) is None:
+        die("prompt runner binary %r not found on PATH; pass --cmd or set EVO_PROMPT_CMD to configure your model CLI" % binary)
+    return cmd_t
+
 def parse_output(text):
     """JSON when the whole reply is JSON; else the raw text. Fences are NOT stripped: a format
     the contract forbids must reach the scorer as it was written."""
@@ -1530,11 +1550,12 @@ def _prompt_one(cmd_t, artifact, model, case, timeout):
 def cmd_run_prompt(a):
     """Run a prompt artifact on each case: one stateless model call per case, no tools, empty cwd,
     scrubbed environment, inputs only (never 'expected')."""
+    cmd_t = _resolve_prompt_cmd(a.cmd)
     cases = read_cases(a.cases)
     art = os.path.abspath(a.artifact)
     out, errs = {}, {}
     with cf.ThreadPoolExecutor(a.workers) as ex:
-        for cid, val, err in ex.map(lambda c: _prompt_one(a.cmd, art, a.model, c, a.timeout), cases):
+        for cid, val, err in ex.map(lambda c: _prompt_one(cmd_t, art, a.model, c, a.timeout), cases):
             if err is None:
                 out[cid] = val
             else:
@@ -1639,7 +1660,7 @@ def main():
     s.add_argument("--artifact", required=True); s.add_argument("--cases", action="append", required=True)
     s.add_argument("--out", required=True); s.add_argument("--model", default="haiku")
     s.add_argument("--workers", type=int, default=4); s.add_argument("--timeout", type=int, default=120)
-    s.add_argument("--cmd", default=PROMPT_CMD, help="template with {artifact}, {model}, {input}")
+    s.add_argument("--cmd", default=None, help="template with {artifact}, {model}, {input} (default: EVO_PROMPT_CMD or claude -p)")
     a = p.parse_args()
     a.fn(a)
 
