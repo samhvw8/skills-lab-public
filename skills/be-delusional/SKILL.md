@@ -30,25 +30,16 @@ Run this step when the skill is invoked with no task, or with one that names no 
 - Propose 3-5 targets that differ in kind (speed, reliability, correctness, size, cost, docs/ops), as a table: the current number (measured, or "not measured"), the delusional target, the oracle that would judge it, effort and risk, and any boundary it may cross.
 - Recommend one and say why. Then stop and wait for the owner to pick or redirect; never self-select, even when the owner is absent.
 
-### Step 1: Escalate, lock, and measure Rung 0
-- State the ask, the escalated delusional target, and the user's metric.
-- Lock oracle files and snapshot baseline:
-  ```bash
-  python3 <skill>/scripts/dl.py init --ask "<ask>" --delusional-target "<target>" \
-    --metric <name> --unit <unit> --direction <lower|higher> \
-    [--target-value N | --target-factor N | --target-cut-pct N] \
-    [--ask-value N | --ask-factor N | --ask-cut-pct N] [--unbroken-cmd "<tests>"] \
-    --oracle <file_or_dir> [...]
-  ```
-- Measure untouched Rung 0 (pins `--mode` and `--cmd` for Rungs 1–5):
-  ```bash
-  python3 <skill>/scripts/dl.py measure --rung 0 --label baseline \
-    --mode <time_ms|json_value|last_number|fail_rate|pass_rate> --cmd "<verifier cmd>"
-  ```
+### Step 1: Escalate, check harness sensitivity, lock, and measure Rung 0
+- State the ask, the escalated delusional target, the user's metric, and an **attempt floor** paired with the target (minimum rungs/iterations, e.g., >=3 distinct rungs, so an early noisy win cannot end the run).
+- **Harness sensitivity check before freeze:** run the candidate metric command on contrasting realistic workloads (e.g., light vs heavy, or known-fast vs known-slow) and confirm it separates them as expected before locking Rung 0.
+- Lock oracle files and snapshot baseline: `python3 <skill>/scripts/dl.py init --ask "<ask>" --delusional-target "<target>" --metric <name> --unit <unit> --direction <lower|higher> --target-* N --oracle <path> [...]` (see `dl.py init --help` for `--ask-*` and `--unbroken-cmd`).
+- Measure untouched Rung 0 (pins `--mode` and `--cmd` for Rungs 1–5): `python3 <skill>/scripts/dl.py measure --rung 0 --label baseline --mode <mode> --cmd "<verifier cmd>"` (see `dl.py measure --help`).
 
 ### Step 2: Climb the 5-rung ladder
 - Profile or decompose costs from raw data before editing, and again after each big win.
-- Climb in order, calling `dl.py measure --rung N --label <lbl> --change "<what>"` (reuses pinned command; revert changes that regress; use `--correctness-fix` only when fixing a proven bug that costs speed):
+- Do not end the run on an early noisy win before meeting your **attempt floor**; confirm wins across repeated runs and keep climbing until the target holds or a wall is proven.
+- Climb in order, calling `dl.py measure --rung N --label <lbl> --change "<what>"` (reuses pinned command; revert regressions; use `--correctness-fix` only for a proven bug fix that costs speed):
   1. **Rung 1 — Trim waste:** dead work, idle resources, eager setup, bad defaults.
   2. **Rung 2 — Eliminate redundant work:** batch, dedupe, lazy load, cache across real workloads.
   3. **Rung 3 — Change algorithm/protocol:** replace O(n^2) scans, sleeps/polling, static schedules.
@@ -57,8 +48,9 @@ Run this step when the skill is invoked with no task, or with one that names no 
 - Read `references/ladder-and-inversion.md` on stalls; `references/playbooks.md` for compact domain harnesses.
 
 ### Step 3: Verify anti-cheat gates and deliver verdict
-- Run >=1 fresh check after your best measurement: `dl.py record-check --kind <unseen_holdout|differential|mutation|stress|regression|exhaustive|counterexample|census|formal> --label <lbl> --cmd "<cmd>" [--expect exit_nonzero] [--proof L1|L2|L3|REFUTED]`.
-- On a miss, prove a wall before stopping (`dl.py record-wall --kind <lower_bound|counterexample|exhausted_ladder|external_boundary|needs_owner> ...`, see `references/wall-proofs-and-anti-cheat.md`), or use `verdict --budget-stop` only if out of time (never claim "impossible" on a budget stop).
+- Before accepting any speedup or performance win, run the `benchmark-checklist` skill (limiter, tuning, physical limits, errors, alternating A/B repeatability, E2E impact, work actually happened).
+- Run >=1 fresh check after your best measurement: `dl.py record-check --kind <kind> --label <lbl> --cmd "<cmd>"` (see `dl.py record-check --help`).
+- On a miss, prove a wall before stopping (`dl.py record-wall --kind <kind> ...`, see `dl.py record-wall --help` and `references/wall-proofs-and-anti-cheat.md`), or use `verdict --budget-stop` only if out of time (never claim "impossible" on a budget stop).
 - Run `dl.py verdict [--blind-spot "<gap>"] [--unverified "<item>"] [--out <path>]`. Put the printed verdict line first, followed by the Proof Packet (baseline vs best, ledger, checks, change surface, owner decisions, not-verified list, and wall/next-rung if partial).
 
 ## References
