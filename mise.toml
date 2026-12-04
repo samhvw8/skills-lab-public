@@ -1,6 +1,7 @@
 [tasks.test]
-description = "Run both skills' test suites"
+description = "Run all skill test suites"
 run = [
   "python3 -B tests/be-delusional/run_selftest.py",
   "PYTHONDONTWRITEBYTECODE=1 python3 tests/evolve/test_evo.py",
+  "python3 -B tests/reframe-blue/test_reframe_blue.py",
 ]
