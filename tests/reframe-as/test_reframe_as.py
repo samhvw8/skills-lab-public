@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stdlib tests for the reframe-blue skill."""
+"""Stdlib tests for the reframe-as skill."""
 from __future__ import annotations
 
 import re
@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILL_DIR = ROOT / "skills" / "reframe-blue"
+SKILL_DIR = ROOT / "skills" / "reframe-as"
 SKILL_MD = SKILL_DIR / "SKILL.md"
-TEST_DIR = ROOT / "tests" / "reframe-blue"
+TEST_DIR = ROOT / "tests" / "reframe-as"
 
 PORTABLE_FRONTMATTER_KEYS = {
     "name",
@@ -42,8 +42,8 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
     return fm, body
 
 
-class ReframeBlueTests(unittest.TestCase):
-    """Validate structure, mechanisms, and public-tree hygiene of reframe-blue."""
+class ReframeAsTests(unittest.TestCase):
+    """Validate structure, mechanisms, and public-tree hygiene of reframe-as."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -53,7 +53,7 @@ class ReframeBlueTests(unittest.TestCase):
     def test_frontmatter_metadata(self) -> None:
         self.assertTrue(set(self.fm.keys()).issubset(PORTABLE_FRONTMATTER_KEYS))
         name = self.fm.get("name", "")
-        self.assertEqual(name, "reframe-blue")
+        self.assertEqual(name, "reframe-as")
         self.assertEqual(name, SKILL_DIR.name)
         self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
         self.assertLessEqual(len(name), 64)
@@ -66,30 +66,34 @@ class ReframeBlueTests(unittest.TestCase):
         self.assertNotIn(">", desc)
         self.assertTrue("Use for" in desc or "Use when" in desc)
         self.assertIn("reframe", desc)
-        self.assertIn("blue-team", desc.lower())
+        self.assertIn("lens", desc.lower())
 
     def test_body_size_and_core_mechanisms(self) -> None:
         lines = self.body.splitlines()
         self.assertLess(len(lines), 500)
         body_lower = self.body.lower()
 
-        # Grounding in operator artifacts
+        # Named lens + default fallback + grounding
+        self.assertIn("in the lens they name", body_lower)
+        self.assertIn("standard expert lens if none is named", body_lower)
         self.assertIn("files", body_lower)
         self.assertIn("code", body_lower)
 
-        # Disambiguation step
-        self.assertIn("more than one", body_lower)
+        # Disambiguation with falsifier
+        self.assertIn("more than one problem", body_lower)
+        self.assertIn("falsifier", body_lower)
 
-        # Four numbered steps matching reframe structure
+        # Four numbered steps
         for step in ("1. ", "2. ", "3. ", "4. "):
             self.assertIn(step, self.body)
-
-        # Blue-team shift and offensive-term avoidance
-        self.assertIn("blue-team", body_lower)
-        self.assertIn("defensive", body_lower)
         self.assertIn("neighboring fields", body_lower)
-        self.assertIn("offensive or red-team wording", body_lower)
-        self.assertIn("zero offensive", body_lower)
+
+        # Lens discipline, code-span preservation, conditional anchoring, and anti-fluff
+        self.assertIn("prefer checkable nouns over adjectives", body_lower)
+        self.assertIn("retire the source-lens words", body_lower)
+        self.assertIn("inside paths, filenames and code spans", body_lower)
+        self.assertIn("when code or files are present", body_lower)
+        self.assertIn("no preamble, no closing offer, no padding", body_lower)
 
         # Link verification and offline honesty
         self.assertIn("open every link", body_lower)
