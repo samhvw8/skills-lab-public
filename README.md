@@ -11,13 +11,13 @@ Each skill is tested before publication, and the table below states what is and 
 
 ## Install
 
-With [ccp](https://github.com/samhvw8/claude-code-profile):
+With [hordo](https://github.com/samhvw8/harness-ordo):
 
 ```bash
-ccp install samhvw8/skills-lab-public skills/be-delusional --link .
+hordo install samhvw8/skills-lab-public skills/be-delusional --link .
 ```
 
-Without ccp, copy a skill folder into your agent's skills directory:
+Without hordo, copy a skill folder into your agent's skills directory:
 
 ```bash
 git clone https://github.com/samhvw8/skills-lab-public
