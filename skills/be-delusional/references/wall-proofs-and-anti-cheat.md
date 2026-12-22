@@ -10,7 +10,7 @@ Close a miss as `PARTIAL (HONEST_MISS)` only via `dl.py record-wall` with a real
 | `counterexample` | Minimal runnable witness proving the target contradicts a locked invariant or oracle (`--expect exit_nonzero` or non-empty witness output). | Input proving lossless compression beats Shannon entropy, or solver/test counterexample falsifying an invariant. |
 | `exhausted_ladder` | >=3 distinct positive rungs including >=1 structural rung (>=3), plus measured residual cost breakdown at the best rung. | Tried Rungs 1, 2, 3, and 4 reaching 38x vs 50x with residual profile attached. |
 | `external_boundary` | Concrete locked external constraint (third-party API, hardware quota, immutable product contract) with measured share (>=2 positive rungs). | 92% of residual latency is an external vendor HTTP call measured at 140 ms median. |
-| `needs_owner` | In-boundary rungs exhausted (>=2 positive rungs) and >=1 `pending_owner` decision logged via `dl.py record-decision` with its measured impact. | In-boundary cuts reach -54%; reaching -90% requires owner approval for a 1-year reserved commitment or SLA relaxation. |
+| `needs_owner` | In-boundary rungs exhausted (>=2 positive rungs), >=1 `pending_owner` decision logged via `dl.py record-decision` with its measured impact, and an **Amdahl residual-share proof** showing no large in-boundary bottleneck remains (never cite a small-share floor while major in-boundary work dominates). | Do **not** cite a `6%` WASM kernel floor while `92%` of latency is in-boundary runtime boot; close with `needs_owner` only once in-boundary cuts are exhausted and the remaining dominant share requires approval (e.g., 1-year reserved commitment or SLA relaxation). |
 
 Every wall must state `--next-rung`: the exact constraint, commitment, or architectural move that breaks the wall.
 
@@ -33,6 +33,10 @@ Every wall must state `--next-rung`: the exact constraint, commitment, or archit
 - **Clean-env execution (docs/runbooks/scripts):** verify commands in a clean shell/temp workdir so ambient local files, env vars, or host state cannot mask unverified assumptions.
 - **Clean time-travel:** run old-commit bug checks in a clean temp checkout, never on a dirty tree.
 - **Cold vs warm & anti-golfing:** check cold startup if caching; keep tokens-per-line `<= 1.15x` on SLOC cuts; check dynamic/reflective roots before deleting code.
+- **Per-case parity, not aggregates alone:** check per-case/per-repo outputs and tie-break sort stability (especially after changing IDs, encodings, or hashes) so compensating `+1/-1` swaps cannot hide regressions.
+- **SOLO locked measurements:** park all parallel editing/swarm workers before running `dl.py measure` so CPU/I/O contention never skews rung comparisons.
+- **`2x2` artifact-vs-runtime bisect:** isolate `(OLD_BIN, NEW_BIN) x (OLD_DATA, NEW_DATA)` on any regression or parity diff to separate stored-data/index bugs from runtime bugs in one step.
+- **Read-only profiling hygiene:** open read-only DBs/fixtures strictly read-only (e.g., `{ readOnly: true }`) or clone first, even in one-off profiling scripts, so inspection cannot trigger schema migrations.
 
 ## Boundaries, Commitments, and Absent Owner
 

@@ -38,3 +38,18 @@ Pick the closest archetype as a starting hypothesis, then measure. Always run th
 - **Oracle:** Lock historical alert logs + ground-truth incident log; verify 100% recall on every incident while minimizing alert count.
 - **Climb:** Rung 1: silence flapping noise. Rung 2: dedupe downstream cascades by root service. Rung 3: symptom-based SLO burn-rate rules.
 - **Anti-cheat:** `record-check --kind unseen_holdout` confirming 100% recall on a held-out time slice.
+
+## Product Outcome: 1-Shot Completion / Zero-Config Time-to-Value
+- **Oracle:** Lock realistic end-user tasks and a clean-env runner (empty config, no prior state). Measure `1`-shot completion rate (`--mode pass_rate`) and median time-to-value (`--mode time_ms` or `json_value`) with `--unbroken-cmd` guarding existing power-user flows (Shields).
+- **Climb:** Rung 1: delete dead prompts/setup steps. Rung 2: auto-detect context and infer sane defaults. Rung 3: collapse multi-step flows into one command/action with immediate actionable errors. Rung 4: reshape CLI/API/UI surface around the outcome instead of internals. Rung 5: eliminate configuration and manual setup entirely.
+- **Anti-cheat:** `record-check --kind unseen_holdout` on a fresh workspace/user scenario with zero pre-seeded state, plus error-path checks so silent fallbacks cannot fake completion.
+
+## Methodology Redesign: Historical Failure Replay + Blind Rubric
+- **Oracle:** Lock a census of historical failures/misses and a blind side-by-side scoring rubric (paired with baseline outputs in randomized order). Measure failure recall (`--mode json_value`) and rubric win rate, plus step/token/time cost as a secondary check.
+- **Climb:** Rung 1: cut ceremony that never caught a real failure. Rung 2: collapse duplicate review/gate passes. Rung 3: reorder steps to verify the riskiest assumption first and switch from prose checks to executable probes. Rung 4: encode the workflow as a structured artifact/schema/harness. Rung 5: change the mechanism so the failure class cannot arise.
+- **Anti-cheat:** Separate held-out failure slice not used to design the new rules, plus blind judge grading (`A`/`B` anonymized, order swapped across runs) so confirmation bias cannot score the redesign higher.
+
+## Idea / Research Direction: Cheapest Kill-Test / Prototype Proof
+- **Oracle:** Lock the explicit falsification hypothesis, success threshold, and failure threshold *before* building (`--mode json_value` or `pass_rate` against a locked benchmark, trace, or real dataset).
+- **Climb:** Rung 1: test the core assumption manually on 1 real unit before writing infrastructure. Rung 2: reuse existing fixtures/data/baselines instead of building a simulator. Rung 3: design a discriminating head-to-head probe against the strongest naive baseline. Rung 4: build the thinnest runnable prototype needed to hit the oracle. Rung 5: invert the bet — try to produce a minimal counterexample that kills the idea in minutes.
+- **Anti-cheat:** Pre-registered thresholds (never move goalposts after seeing output), deterministic seed/holdout check, and explicit `REFUTED` wall (`record-wall --kind counterexample`) when the kill-test disproves the hypothesis.
