@@ -398,6 +398,59 @@ assert n % 2 == 0, "simulated test flake"
           "Production / source files changed:** 0 (none — test/config/doc only)" in r.stdout, r.stdout)
 
 
+def test_oversized_surface(work: Path) -> None:
+    print("[5] Fixture 4: Oversized files (MAX_CODE_SNAP_BYTES, streaming count_lines, no false delete)")
+    line_ts = "// " + "a" * 60 + "\n"  # 64 bytes
+    line_txt = "x" * 63 + "\n"  # 64 bytes
+    ts_init_lines = 10
+    ts_big_lines = 34500  # 34500 * 64 = 2,208,000 bytes (~2.11 MiB)
+    write(work / "src" / "big.ts", line_ts * ts_init_lines)
+    write(work / "src" / "gone.py", "x = 1\n" * 5)
+    write(work / "notes.txt", line_txt * 5)
+    write(work / "notes_after.txt", line_txt * 3)
+    write(work / "score.txt", "10\n")
+    write(work / "spec.txt", "ok\n")
+    write(work / "tools" / "bench.py", 'import json; print(json.dumps({"ms": float(open("score.txt").read())}))\n')
+
+    r = run_dl(work, "init", "--ask", "check surface", "--delusional-target", "check surface",
+               "--metric", "ms", "--unit", "ms", "--direction", "lower",
+               "--target-value", "5", "--oracle", "spec.txt", "tools")
+    check("oversized init succeeds", r.returncode == 0, r.stderr)
+    r = run_dl(work, "measure", "--rung", "0", "--label", "base",
+               "--mode", "json_value", "--json-metric", "ms",
+               "--cmd", f"{sys.executable} tools/bench.py")
+    check("oversized baseline measured", r.returncode == 0, r.stderr)
+
+    # Grow .ts and .txt past 2 MiB; remove gone.py; also omit trailing newline on big.ts
+    write(work / "src" / "big.ts", line_ts * ts_big_lines + "export const end = 1;")
+    write(work / "notes.txt", line_txt * 34500)
+    (work / "src" / "gone.py").unlink()
+    write(work / "score.txt", "5\n")
+
+    r = run_dl(work, "measure", "--rung", "1", "--label", "after_grow",
+               "--change", "grow big.ts and notes.txt past 2 MiB, delete gone.py")
+    check("oversized rung 1 measured", r.returncode == 0, r.stderr)
+    write(work / "checks" / "verify.py", 'assert float(open("score.txt").read()) <= 5; print("ok")\n')
+    rc = run_dl(work, "record-check", "--kind", "stress", "--label", "ok",
+                "--cmd", f"{sys.executable} checks/verify.py")
+    check("oversized record-check accepted", rc.returncode == 0, rc.stderr)
+    r = run_dl(work, "verdict")
+    expected_ts_dl = (ts_big_lines + 1) - ts_init_lines
+    check("oversized verdict is HIT (no false stale)", r.returncode == 0 and r.stdout.startswith("HIT:"), r.stdout + r.stderr)
+    check(f".ts grown to 2.1 MiB reports modified (+{expected_ts_dl}L), never deleted",
+          f"`src/big.ts` (modified, +{expected_ts_dl}L)" in r.stdout, r.stdout)
+    check("non-code file grown past 2 MiB reports modified (oversized), never deleted",
+          "`notes.txt` (modified (oversized), +0L)" in r.stdout, r.stdout)
+    check("genuinely removed file still reports deleted (-5L)",
+          "`src/gone.py` (deleted, -5L)" in r.stdout, r.stdout)
+
+    # Non-code file growing past 2 MiB AFTER best measurement is still flagged stale (not silently ignored)
+    write(work / "notes_after.txt", line_txt * 34500)
+    r = run_dl(work, "verdict")
+    check("non-code file grown past 2 MiB after best triggers STALE_MEASUREMENT",
+          r.returncode == 1 and r.stdout.startswith("STALE_MEASUREMENT:") and "notes_after.txt" in r.stdout, r.stdout + r.stderr)
+
+
 def main() -> int:
     if SCRATCH.exists():
         shutil.rmtree(SCRATCH)
@@ -412,6 +465,8 @@ def main() -> int:
     test_noncode_cost(w2)
     w3 = SCRATCH / "flaky-surface"; w3.mkdir()
     test_flaky_surface(w3)
+    w4 = SCRATCH / "oversized-surface"; w4.mkdir()
+    test_oversized_surface(w4)
 
     print(f"\nSUMMARY: {PASSED}/{PASSED + FAILED} assertions passed.")
     return 0 if FAILED == 0 else 1

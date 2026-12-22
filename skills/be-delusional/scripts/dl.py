@@ -39,6 +39,7 @@ REDIRECTS = {">", ">>", "<", "<<", ">&", "&>", "<&", ">|", "<<<"}
 CRASH_PATTERNS = ("SyntaxError:", "IndentationError:", "TabError:", "ModuleNotFoundError:", "FileNotFoundError:", "command not found")
 BOUNDARIES = ("commitment", "language", "dependency", "runtime", "architecture", "vendor", "product", "data", "external")
 MAX_SNAP_BYTES = 2 * 1024 * 1024
+MAX_CODE_SNAP_BYTES = 16 * 1024 * 1024
 
 
 # --- helpers ---
@@ -58,11 +59,19 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 def count_lines(path: Path) -> int:
+    total = newlines = 0
+    last = b""
     try:
-        data = path.read_bytes()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                if total == 0 and b"\x00" in chunk[:4096]:
+                    return 0
+                newlines += chunk.count(b"\n")
+                total += len(chunk)
+                last = chunk[-1:]
     except OSError:
         return 0
-    return 0 if b"\x00" in data[:4096] else data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+    return newlines + (1 if total > 0 and last != b"\n" else 0)
 
 def percentile(sv: list[float], p: float) -> float:
     k = (len(sv) - 1) * (p / 100.0)
@@ -110,8 +119,9 @@ def walk_workspace(root: Path, extra_ignore: set[str] | None = None) -> dict[str
             if full.is_symlink():
                 snap[rel] = ["link:" + os.readlink(full), 0]
                 continue
+            cap = MAX_CODE_SNAP_BYTES if Path(fn).suffix in CODE_EXTS else MAX_SNAP_BYTES
             try:
-                if full.stat().st_size > MAX_SNAP_BYTES:
+                if full.stat().st_size > cap:
                     continue
             except OSError:
                 continue
@@ -387,6 +397,7 @@ def referenced_scripts(ledger: dict[str, Any]) -> set[str]:
     return refs
 
 def compute_surface_and_boundaries(ledger: dict[str, Any], cur_snap: dict[str, list[Any]]) -> dict[str, Any]:
+    root = Path(ledger.get("workdir", ".")).resolve()
     base_snap = ledger.get("baseline_snapshot", {})
     locked, helpers = locked_rel_set(ledger), referenced_scripts(ledger)
     base_exts = {Path(k).suffix for k in base_snap if Path(k).suffix in CODE_EXTS}
@@ -400,8 +411,12 @@ def compute_surface_and_boundaries(ledger: dict[str, Any], cur_snap: dict[str, l
         b, c = base_snap.get(rel), cur_snap.get(rel)
         if b == c:
             continue
-        kind = "added" if b is None else ("deleted" if c is None else "modified")
-        dl = (c[1] if c else 0) - (b[1] if b else 0)
+        if b is None:
+            kind, dl = "added", c[1]
+        elif c is None:
+            kind, dl = ("modified (oversized)", 0) if (root / rel).exists() else ("deleted", -b[1])
+        else:
+            kind, dl = "modified", c[1] - b[1]
         (nonprod if (is_test_or_config(rel) or rel in helpers) else prod).append((rel, kind, dl))
         if rel in helpers:
             continue
