@@ -4,4 +4,6 @@ run = [
   "python3 -B tests/be-delusional/run_selftest.py",
   "PYTHONDONTWRITEBYTECODE=1 python3 tests/evolve/test_evo.py",
   "python3 -B tests/reframe-as/test_reframe_as.py",
+  "python3 -B tests/attention-architecture/test_attention_architecture.py",
+  "python3 -B tests/interaction-craft/test_interaction_craft.py",
 ]
